@@ -1,13 +1,18 @@
-from django.contrib import admin
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LogoutView
 from django.urls import path, re_path
 
-from tracker import api, views
+from tracker import access, api, preferences, views
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("login/", LoginView.as_view(template_name="login.html"), name="login"),
+    path("start/", access.bootstrap, name="bootstrap"),
+    path("login/verify/", access.verify, name="verify"),
+    path("login/", access.sign_in, name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
+    re_path(
+        r"^settings/(?P<tab>account|project|team)/$",
+        preferences.settings,
+        name="settings",
+    ),
     path("", views.home, name="home"),
     path("projects/", views.create, name="create"),
     path("projects/<int:pk>/setup/", views.setup, name="setup"),

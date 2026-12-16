@@ -32,7 +32,7 @@
   {% else %}<span></span>{% endif %}
   <nav>
     {% if project %}
-    <a href="{% url 'issues' project.id %}" {% if request.resolver_match.url_name != 'setup' %}aria-current="page"{% endif %}>
+    <a href="{% url 'issues' project.id %}" {% if request.resolver_match.url_name != 'setup' and not tab %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg>
       Issues
     </a>
@@ -41,12 +41,10 @@
       Setup
     </a>
     {% endif %}
-    {% if user.is_staff %}
-    <a href="/admin/">
+    <a href="{% url 'settings' 'account' %}{% if project %}?project={{ project.pk }}{% endif %}" {% if tab %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H3m18 0h-6M3 12h10m8 0h-2M3 19h2m6 0h10"/><circle cx="12" cy="5" r="3"/><circle cx="16" cy="12" r="3"/><circle cx="8" cy="19" r="3"/></svg>
-      Admin
+      Settings
     </a>
-    {% endif %}
   </nav>
   <form method="post" action="{% url 'logout' %}" class="logout">
     {% csrf_token %}

@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="setup prefs">
+<h1>Settings</h1>
+<div class="tabs">
+  <a href="{% url 'settings' 'account' %}?project={{ project.pk }}" {% if tab == 'account' %}aria-current="page"{% endif %}>Account</a>
+  {% if user.is_superuser %}
+  {% if project %}<a href="{% url 'settings' 'project' %}?project={{ project.pk }}" {% if tab == 'project' %}aria-current="page"{% endif %}>Project</a>{% endif %}
+  <a href="{% url 'settings' 'team' %}?project={{ project.pk }}" {% if tab == 'team' %}aria-current="page"{% endif %}>Team</a>
+  {% endif %}
+</div>
+{% if tab == 'account' %}
+<h2>{{ user.username }}</h2>
+<div class="snippet"><strong>Authenticator app</strong> <span class="badge ok">Connected</span></div>
+<p>Every sign-in requires a six-digit code. If you lose your device, ask another administrator or the server operator to reset your authenticator.</p>
+<details><summary>Replace authenticator</summary>
+<form method="post" class="stack">{% csrf_token %}
+<p>You’ll sign out to scan a new QR code. Your current app stays connected until you verify the new one.</p>
+{% include 'confirm.html' %}<button name="action" value="replace">Connect a new app</button></form></details>
+<h2>Change password</h2>
+<form class="stack" method="post">{% csrf_token %}{% include 'fields.html' %}<button class="primary">Update password</button></form>
+{% elif tab == 'project' %}
+<h2>{{ project.name }}</h2>
+<p>Project ID {{ project.pk }} · <a href="{% url 'setup' project.pk %}">DSN and setup instructions</a></p>
+<form class="stack" method="post">{% csrf_token %}{% include 'fields.html' %}
+<small>Receive a POST for each new issue and regression. Leave blank to disable alerts.</small>
+<button class="primary" name="action" value="save">Save project</button></form>
+<h2>CI token</h2>
+<p>Use this secret to register deploys and upload source maps. Keep it out of client code.</p>
+<details><summary>Show token</summary>
+<div class="snippet"><code id="token">{{ project.token }}</code><button data-copy="token">Copy token</button></div>
+</details>
+<details><summary>Rotate token</summary>
+<form method="post" class="stack">{% csrf_token %}
+<p>The old token will stop working immediately.</p>
+{% include 'confirm.html' %}<button name="action" value="rotate">Rotate token</button></form></details>
+<details><summary class="danger">Delete project</summary>
+<form method="post" class="stack">{% csrf_token %}
+<p>This permanently deletes all issues, events, deploys and source maps for this project.</p>
+<label>Type {{ project.name }} to confirm<input name="name" required autocomplete="off"></label>
+{% include 'confirm.html' %}<button name="action" value="delete" class="danger">Delete permanently</button></form></details>
+{% else %}
+<h2>Team members</h2>
+<p>Members can view and resolve issues in all projects. Administrators also manage users and project settings.</p>
+{% for member in members %}
+<details class="member">
+<summary><strong>{{ member.username }}{% if member == user %} (you){% endif %}</strong>
+<span>{{ member.is_superuser|yesno:"Administrator,Member" }}</span>
+<span class="badge {% if member.is_active and member.paired %}ok{% endif %}">{% if not member.is_active %}Disabled{% elif member.paired %}2FA connected{% else %}Setup pending{% endif %}</span></summary>
+{% if member == user %}<p>Manage your password under Account.</p>{% else %}
+<form method="post" class="stack">{% csrf_token %}
+<input type="hidden" name="member" value="{{ member.pk }}">
+{% include 'confirm.html' %}
+<label>Role<select name="role"><option value="member">Member</option><option value="admin" {% if member.is_superuser %}selected{% endif %}>Administrator</option></select></label>
+<button name="action" value="role">Save role</button>
+<button name="action" value="{{ member.is_active|yesno:'disable,enable' }}">{{ member.is_active|yesno:"Disable,Enable" }} account</button>
+<details><summary>Set a new password</summary>
+<label>New password<input type="password" name="new_password1" autocomplete="new-password"></label>
+<label>Confirm password<input type="password" name="new_password2" autocomplete="new-password"></label>
+<button name="action" value="password">Set password</button></details>
+<details><summary class="danger">Reset authenticator</summary><p>Verify the member’s identity first. This signs them out and requires a new app enrollment at their next login.</p>
+<button name="action" value="reset" class="danger">Confirm reset</button></details>
+</form>
+{% endif %}
+</details>
+{% endfor %}
+<h2>Add a member</h2>
+<form method="post" class="stack">{% csrf_token %}{% include 'fields.html' %}
+<button class="primary" name="action" value="create">Create account</button></form>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 # Deploys and alerts
 
-Open **Admin → Projects**, select the project and copy **Token** to a masked CI secret named `SYPLO_TOKEN`. This credential grants deploy registration and source map uploads for one project. Rotate it by replacing the field with the output of `openssl rand -hex 32` and updating CI. The public DSN and a dashboard session do not grant CI access.
+Choose the project in Syplo and open **Settings → Project → Show token**. Copy the CI token to a masked CI secret named `SYPLO_TOKEN`. This credential grants deploy registration and source map uploads for one project. Use **Rotate token** and update CI immediately. The public DSN and a dashboard session do not grant CI access.
 
 ## Register a release
 
@@ -29,7 +29,7 @@ If both new and regression events exist for one issue in a deploy, regression ta
 
 ## Webhook
 
-Set **Webhook** on the project in Django Admin to a trusted HTTPS receiver. Leave it empty to disable delivery. A new issue or regression queues a JSON POST even if CI has not registered a deploy. Repeats only update the issue and event history.
+Set **Settings → Project → Webhook URL** to a trusted HTTPS receiver. Leave it empty to disable delivery. A new issue or regression queues a JSON POST even if CI has not registered a deploy. Repeats only update the issue and event history.
 
 ```json
 {

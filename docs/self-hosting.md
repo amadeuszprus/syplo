@@ -2,6 +2,17 @@
 
 Start with the [Quickstart](../README.md#quickstart). The Compose service runs two Gunicorn workers with four threads each and one maintenance process. SQLite uses WAL on a local Docker volume named `syplo-data` in the Compose project. Run one container per database. Keep the volume on local storage.
 
+## Accounts and recovery
+
+On an empty database, the first valid account submission creates the administrator. Keep the instance private until you finish enrollment. On a VPS, start Compose with its defaults and run `ssh -L 8321:127.0.0.1:8321 user@your-server` from your workstation. Open the local URL in the [Quickstart](../README.md#quickstart). The first-run form closes as soon as the account exists.
+
+Each sign-in requires a password and a six-digit TOTP from an authenticator app. Accounts created before this update must sign in again and pair an app. Scan the QR code or enter the private key in a time-based account. Codes change every 30 seconds. After a successful verification, wait for a new code before signing in again. Keep your phone and server clocks synchronized. If the five-minute verification window closes, sign in again. A new enrollment attempt creates a new QR code.
+
+- Under **Settings → Account**, change your password or replace your authenticator. The old device remains valid until you verify its replacement.
+- Administrators use **Settings → Team** to create accounts, assign roles, disable access, set passwords and reset another user's authenticator. Verify identity before resetting access. A reset invalidates existing sessions and requires enrollment on the next sign-in.
+- If the sole administrator loses the device, a trusted server operator can run `docker compose exec syplo python manage.py reset_authenticator USERNAME` and confirm the username. Restrict access during recovery. If password compromise is suspected, first reset the password with `docker compose exec syplo python manage.py changepassword USERNAME`.
+- SQLite stores TOTP secrets, CI tokens and webhook URLs. Restrict access to the data volume and encrypt backups. Neither deploy registration nor SDK ingestion requires an interactive session.
+
 ## VPS setup
 
 Copy these settings to a private `.env` file next to `compose.yaml`, replacing the example hostname. Run `docker compose up --build -d` after changes.
@@ -18,7 +29,7 @@ RETENTION_DAYS=30
 - `ALLOWED_HOSTS` takes comma-separated hostnames without schemes, ports or spaces. It defaults to `localhost,127.0.0.1`. Set `PUBLIC_URL` to the external origin including scheme and any nonstandard port. HTTPS enables secure session and CSRF cookies. With a blank value the setup page derives its URL from the request.
 - The DSN is public. Anyone holding it can submit synthetic errors or consume quota. Limit abusive traffic and login attempts at the proxy. Use separate request size limits for envelopes and maps. Avoid logging request bodies and sensitive headers.
 - `RATE_LIMIT` is the maximum authenticated envelope requests per project per UTC minute. Invalid bodies, sessions and retries consume quota. A 429 includes Retry-After. Envelopes are limited to 1 MiB both before and after decompression.
-- All authenticated users can inspect and change issue status in every project. Staff can create projects. Grant Django Admin access to trusted operators only. Protect the database, backups, CI token and webhook URL as secrets.
+- All authenticated users can inspect and change issue status in every project. Only trust administrators with project secrets and user access. Protect the database, backups, CI token and webhook URL as secrets.
 - The persistent `/data` directory holds `syplo.sqlite3`, SQLite sidecars and a generated Django signing secret. Outside Compose, `DATA_DIR` defaults to the local `data/` directory.
 
 ## Event data and retention

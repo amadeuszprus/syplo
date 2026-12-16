@@ -8,6 +8,8 @@ import requests
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django_otp import DEVICE_ID_SESSION_KEY
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from .envelopes import LIMIT
 from .management.commands.maintain import deliver, prune
@@ -54,6 +56,13 @@ class TrackerTests(TestCase):
             headers=headers if headers is not None else self.auth,
         )
 
+    def sign_in(self):
+        device = TOTPDevice.objects.create(user=self.user, name="Test")
+        self.client.force_login(self.user)
+        session = self.client.session
+        session[DEVICE_ID_SESSION_KEY] = device.persistent_id
+        session.save()
+
     def test_isolation_and_duplicates(self):
         other = Project.objects.create(name="Other")
         eid = uuid.uuid4().hex
@@ -72,7 +81,7 @@ class TrackerTests(TestCase):
     def test_dashboard_and_ci_separate_auth(self):
         self.assertEqual(self.client.get("/").status_code, 302)
         self.assertEqual(self.client.get(f"/projects/{self.p.pk}/").status_code, 302)
-        self.client.force_login(self.user)
+        self.sign_in()
         self.assertEqual(
             self.ci(
                 self.deployment, headers={"Authorization": "Bearer " + self.p.key}
@@ -87,7 +96,7 @@ class TrackerTests(TestCase):
     def test_deploy_groups(self):
         self.send(release="v1")
         self.send(release="v1", msg="Existing")
-        self.client.force_login(self.user)
+        self.sign_in()
         issue = Issue.objects.get(message="Broken")
         url = f"/issues/{issue.pk}/toggle/"
         self.client.post(url)
@@ -224,7 +233,7 @@ class TrackerTests(TestCase):
         self.assertEqual(self.client.options(url)["Access-Control-Allow-Origin"], "*")
 
     def test_toggle_keeps_deploy(self):
-        self.client.force_login(self.user)
+        self.sign_in()
         self.send()
         pk = Issue.objects.get().pk
         self.assertRedirects(

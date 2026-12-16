@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Create administrator{% endblock %}
+{% block content %}
+<div class="login auth">
+  <img src="{% static 'brand/logo.svg' %}" width="121" height="32" alt="Syplo">
+  <h1>Create your administrator account</h1>
+  <p>This account manages all projects and users. You’ll connect your authenticator app next.</p>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% include 'fields.html' %}
+    <button class="primary">Create administrator</button>
+  </form>
+</div>
+{% endblock %}

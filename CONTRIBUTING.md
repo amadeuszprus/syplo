@@ -7,9 +7,10 @@ python3.13 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py createsuperuser
 DEV=1 gunicorn syplo.wsgi --bind 127.0.0.1:8321 --reload --threads 4
 ```
+
+Open the loopback address and create your first administrator in Syplo. Pair a TOTP app before accessing the dashboard.
 
 In another activated shell run `python manage.py maintain` for webhook delivery and cleanup. Use Gunicorn for SDK tests because Django's development server cannot handle every chunked client request.
 

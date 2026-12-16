@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Two-factor authentication{% endblock %}
+{% block content %}
+<div class="login auth">
+  <img src="{% static 'brand/logo.svg' %}" width="121" height="32" alt="Syplo">
+  {% if enroll %}
+  <h1>Connect your authenticator</h1>
+  <p>Scan this QR code in your authenticator app to add <strong>{{ username }}</strong> on Syplo.</p>
+  <img class="qr" src="{{ qr }}" alt="Authenticator setup QR code" width="216" height="216">
+  <details class="manual"><summary>Can’t scan the QR code?</summary><p>Add a time-based account with this private key.</p><code>{{ secret }}</code></details>
+  {% else %}
+  <h1>Two-factor authentication</h1>
+  <p>Enter the code for <strong>{{ username }}</strong> from your authenticator app.</p>
+  {% endif %}
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+    <label>Six-digit code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></label>
+    <button class="primary">{% if enroll %}Verify and connect{% else %}Sign in{% endif %}</button>
+    <a href="{% url 'login' %}">Back to sign in</a>
+  </form>
+</div>
+{% endblock %}

@@ -30,7 +30,8 @@ WHITENOISE_USE_FINDERS = True
 
 INSTALLED_APPS = [
     "tracker",
-    "django.contrib.admin",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -45,6 +46,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
+    "tracker.access.require_factor",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -126,3 +129,7 @@ STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 WHITENOISE_AUTOREFRESH = os.getenv("DEV") == "1"
+
+OTP_TOTP_ISSUER = "Syplo"
+OTP_TOTP_SYNC = False
+SESSION_COOKIE_AGE = 12 * 3600

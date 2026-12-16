@@ -21,16 +21,14 @@ cd syplo
 docker compose up --build
 ```
 
-Once Gunicorn starts, open another terminal in the same directory. Choose your own username and password at the prompts.
+Keep the installation private until you have created the administrator. The first visitor who submits a valid account form takes ownership. On a VPS, use an SSH tunnel to reach the default loopback port before enabling public access.
 
-```sh
-docker compose exec syplo python manage.py createsuperuser
-```
-
-1. Sign in at [127.0.0.1:8321](http://127.0.0.1:8321/). Enter a project name and select **Create project**.
+1. Open [127.0.0.1:8321](http://127.0.0.1:8321/) and choose an administrator username and password. Scan the QR code in a TOTP authenticator app and enter its six-digit code. Enter a project name and select **Create project**.
 2. On **Setup**, copy the test command and run it on the host with curl and OpenSSL. It sends a synthetic `TestError` to your own project using its public key.
 3. Look for HTTP 200 and **First event received**. Open **View issues** and click **TestError**. Resolve it, then run the command again to see a regression in the event history.
 4. Copy the DSN into your SDK. For remote clients, configure [HTTPS and your public origin](docs/self-hosting.md) first.
+
+All accounts require an authenticator app at sign-in. Use **Settings** for passwords, devices, team access, project credentials and webhooks. See [account recovery](docs/self-hosting.md#accounts-and-recovery).
 
 For background operation use `docker compose up --build -d`. Keep the data volume when restarting or updating.
 

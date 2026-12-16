@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="login">
+  <img src="{% static 'brand/logo.svg' %}" width="121" height="32" alt="Syplo">
+  <h1>Sign in</h1>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <label>Username{{ form.username }}{{ form.username.errors }}</label>
+    <label>Password{{ form.password }}{{ form.password.errors }}</label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="primary">Sign in</button>
+  </form>
+</div>
+{% endblock %}

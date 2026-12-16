@@ -1,0 +1,68 @@
+# Self-hosting
+
+Start with the [Quickstart](../README.md#quickstart). The Compose service runs two Gunicorn workers with four threads each and one maintenance process. SQLite uses WAL on a local Docker volume named `syplo-data` in the Compose project. Run one container per database. Keep the volume on local storage.
+
+## VPS setup
+
+Copy these settings to a private `.env` file next to `compose.yaml`, replacing the example hostname. Run `docker compose up --build -d` after changes.
+
+```dotenv
+ALLOWED_HOSTS=errors.example.org
+PUBLIC_URL=https://errors.example.org
+SYPLO_PORT=8321
+RATE_LIMIT=120
+RETENTION_DAYS=30
+```
+
+- Compose binds to `127.0.0.1:8321` by default. Put a TLS reverse proxy on the same host and forward requests to that address. Preserve Host, paths, query strings, Authorization, X-Sentry-Auth and Content-Encoding. Serve Syplo at the origin root. Redirect HTTP to HTTPS at the proxy.
+- `ALLOWED_HOSTS` takes comma-separated hostnames without schemes, ports or spaces. It defaults to `localhost,127.0.0.1`. Set `PUBLIC_URL` to the external origin including scheme and any nonstandard port. HTTPS enables secure session and CSRF cookies. With a blank value the setup page derives its URL from the request.
+- The DSN is public. Anyone holding it can submit synthetic errors or consume quota. Limit abusive traffic and login attempts at the proxy. Use separate request size limits for envelopes and maps. Avoid logging request bodies and sensitive headers.
+- `RATE_LIMIT` is the maximum authenticated envelope requests per project per UTC minute. Invalid bodies, sessions and retries consume quota. A 429 includes Retry-After. Envelopes are limited to 1 MiB both before and after decompression.
+- All authenticated users can inspect and change issue status in every project. Staff can create projects. Grant Django Admin access to trusted operators only. Protect the database, backups, CI token and webhook URL as secrets.
+- The persistent `/data` directory holds `syplo.sqlite3`, SQLite sidecars and a generated Django signing secret. Outside Compose, `DATA_DIR` defaults to the local `data/` directory.
+
+## Event data and retention
+
+The stored event fields are project, event ID, issue and optional deploy references, UTC receipt time, release, classification and up to 50 frames (filename without URL query or fragment, function, line, column). Issue records store project, environment, SHA-256 grouping digest, exception type, masked message, latest release, count, first and last receipt times and resolution state. Missing environment and release default to `production` and `unknown`. Limits are 100 characters for environment, 200 for release, 160 for type and function, 2,000 for message and 500 for filename.
+
+Syplo drops raw envelopes, user and request objects, cookies, headers, request bodies, breadcrumbs, frame variables, code context and attachments. It masks common credentials including named passwords and tokens, Basic and Bearer values, URL credentials and recognizable JWTs. Free text and file paths may still contain personal or sensitive data. Filter data in the SDK before transmission. Source map records keep the project, Debug ID, update time, v3 mappings, source paths and names. Source text is discarded.
+
+Every hour the maintenance process removes events older than `RETENTION_DAYS`, inactive issues past that cutoff, old deploys without retained events and old maps. Re-upload maps for long-lived releases. Active issues preserve lifetime counts and first seen times. An expired issue can appear as new again. Expired IDs lose deduplication. Retention does not erase backups or guarantee physical erasure of SQLite pages.
+
+## Backup and restore
+
+Run from the Compose directory. This Linux example makes an online SQLite backup and copies the signing secret. Use a new directory each time. Encrypt backups and move them off the host.
+
+```sh
+umask 077
+backup="$HOME/syplo-$(date +%Y%m%d-%H%M%S)"
+mkdir "$backup"
+docker compose exec -T syplo python - <<'PY'
+import sqlite3
+with sqlite3.connect('/data/syplo.sqlite3') as src, sqlite3.connect('/tmp/syplo.backup') as dst:
+    src.backup(dst)
+    assert dst.execute('PRAGMA integrity_check').fetchone() == ('ok',)
+PY
+docker compose cp syplo:/tmp/syplo.backup "$backup/syplo.sqlite3"
+docker compose exec -T syplo cat /data/secret > "$backup/secret"
+docker compose exec -T syplo rm /tmp/syplo.backup
+```
+
+Restore into a **fresh Compose project** using the same code revision. Set `backup` to your chosen directory and ensure the new project name is unused. Stop the old service before switching traffic. Keep the original volume until you have verified login and event counts. Restored pending webhooks may be sent again.
+
+```sh
+docker compose stop
+export COMPOSE_PROJECT_NAME=syplo-restored
+docker compose build
+docker compose run --rm --no-deps -T syplo sh -c 'umask 077 && test ! -e /data/syplo.sqlite3 && cat > /data/syplo.sqlite3' < "$backup/syplo.sqlite3"
+docker compose run --rm --no-deps -T syplo sh -c 'umask 077 && test ! -e /data/secret && cat > /data/secret' < "$backup/secret"
+docker compose up -d
+```
+
+Keep using that Compose project name after the switch. For a rehearsal use an isolated host, a different port and restricted outbound access. Never copy a live SQLite database file on its own or run `docker compose down -v` on a volume you need.
+
+## Update and diagnose
+
+Back up first. Check out the reviewed main commit, run `docker compose up --build -d` and inspect `docker compose logs --tail 100`. Startup runs migrations. For rollback restore a matching backup with the previous code.
+
+If no event appears, clear filters and run the test command on **Setup**. Confirm that the SDK can reach the displayed hostname. Check the browser network tab, CSP, proxy logs, SDK flush on short-lived processes and available disk space. HTTP 400 suggests a malformed envelope or unsupported encoding, 403 a key or token mismatch, 413 a size limit and 429 a full minute quota. A 200 with an empty object usually means the SDK sent a session or another unsupported item. For missing deploys compare both labels and check the registration time. For missing alerts inspect container logs and the receiver's HTTP status.

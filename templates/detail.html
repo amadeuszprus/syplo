@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}{{ issue.kind }}{% endblock %}
+{% block content %}
+<a href="{% url 'issues' project.id %}{% if request.GET.filters %}?{{ request.GET.filters }}{% endif %}" class="back">← Issues</a>
+<header>
+  <h1>{{ issue.kind }}</h1>
+  <span class="badge {% if issue.resolved %}ok{% endif %}">{{ issue.resolved|yesno:"Resolved,Open" }}</span>
+  <form method="post" action="{% url 'toggle' issue.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+    {% csrf_token %}
+    <button class="primary">{{ issue.resolved|yesno:"Reopen,Resolve" }} issue</button>
+  </form>
+</header>
+<p class="message">{{ issue.message|default:"No message" }}</p>
+<dl>
+  <div><dt>Events</dt><dd>{{ issue.count }}</dd></div>
+  <div><dt>Environment</dt><dd>{{ issue.environment|default:"—" }}</dd></div>
+  <div><dt>Release</dt><dd>{{ issue.release|default:"—" }}</dd></div>
+  <div><dt>First seen</dt><dd>{{ issue.first_seen|date:"M j, Y H:i:s T" }}</dd></div>
+  <div><dt>Last seen</dt><dd>{{ issue.last_seen|date:"M j, Y H:i:s T" }}</dd></div>
+</dl>
+<h2>Stack trace</h2>
+<ol class="table trace">
+  {% for frame in frames %}
+  <li>
+    <code>{{ frame.function|default:"(anonymous)" }}</code>
+    <code>{{ frame.filename|default:"(unknown file)" }}{% if frame.lineno %}:{{ frame.lineno }}{% if frame.colno %}:{{ frame.colno }}{% endif %}{% endif %}</code>
+  </li>
+  {% empty %}
+  <li>The SDK sent no stack frames for this event.</li>
+  {% endfor %}
+</ol>
+<h2>Recent events</h2>
+<div class="table">
+  {% for event in events %}
+  <div class="event">
+    <time>{{ event.created|date:"M j, Y H:i:s T" }}</time>
+    <strong>{{ event.classification|capfirst }}</strong>
+    <span>{{ event.environment|default:"—" }}</span>
+    <code>{{ event.release|default:"—" }}</code>
+    <code>{{ event.event_id }}</code>
+  </div>
+  {% empty %}<p>No retained events.</p>{% endfor %}
+</div>
+{% endblock %}

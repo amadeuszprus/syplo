@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Project setup{% endblock %}
+{% block content %}
+<div class="setup">
+{% if project %}
+<h1>Project setup</h1>
+<h2>1. Connect your SDK</h2>
+<p>Set the DSN in your Sentry SDK to send exceptions to {{ project.name }}.</p>
+<div class="snippet"><code id="dsn">{{ dsn }}</code><button data-copy="dsn">Copy DSN</button></div>
+<h2>2. Send a test exception</h2>
+<p>Run this command in a terminal to test the envelope endpoint.</p>
+<div class="snippet">
+  <button data-copy="example">Copy</button>
+  <pre id="example">curl -i '{{ endpoint }}?sentry_key={{ project.key }}&amp;sentry_version=7' \
+  -H 'Content-Type: application/x-sentry-envelope' \
+  --data-binary @- &lt;&lt;EOF
+{"event_id":"$(openssl rand -hex 16)"}
+{"type":"event"}
+{"exception":{"values":[{"type":"TestError","value":"Hello from Syplo"}]}}
+EOF</pre>
+</div>
+<h2>3. Check delivery</h2>
+{% if received %}
+<p class="notice ok" role="status">First event received.</p>
+<a class="button primary" href="{% url 'issues' project.id %}">View issues</a>
+{% else %}
+<p role="status" data-check>Waiting for the first event…</p>
+<a href="{% url 'setup' project.id %}">Check again</a>
+{% endif %}
+{% elif user.is_staff %}
+<h1>Create your first project</h1>
+<p>Each project has its own DSN and issue history.</p>
+{% include 'create.html' %}
+{% else %}
+<h1>No projects yet</h1>
+<p>Ask an administrator to create your first project.</p>
+{% endif %}
+</div>
+{% endblock %}

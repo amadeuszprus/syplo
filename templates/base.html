@@ -1,0 +1,72 @@
+{% load static %}
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>{% block title %}Issues{% endblock %}{% if project %} · {{ project.name }}{% endif %} · Syplo</title>
+  <link rel="icon" href="{% static 'brand/favicon.ico' %}">
+  <link rel="icon" type="image/svg+xml" href="{% static 'brand/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'panel.css' %}">
+  <script src="{% static 'panel.js' %}" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+{% if user.is_authenticated %}
+<aside>
+  <a class="brand" href="{% url 'home' %}"><img src="{% static 'brand/logo.svg' %}" width="106" height="28" alt="Syplo"></a>
+  {% if project %}
+  <details class="switch">
+    <summary>
+      <span class="avatar">{{ project.name|default:"S"|first|upper }}</span>
+      <strong>{{ project.name|default:"Projects" }}</strong>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4-4 4 4m-8 4 4 4 4-4"/></svg>
+    </summary>
+    <div>
+      {% for p in projects %}<a href="{% url 'issues' p.id %}">{{ p.name }}</a>{% endfor %}
+      {% if user.is_staff and project %}<button data-add>+ Add project</button>{% endif %}
+    </div>
+  </details>
+  {% else %}<span></span>{% endif %}
+  <nav>
+    {% if project %}
+    <a href="{% url 'issues' project.id %}" {% if request.resolver_match.url_name != 'setup' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg>
+      Issues
+    </a>
+    <a href="{% url 'setup' project.id %}" {% if request.resolver_match.url_name == 'setup' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16"/></svg>
+      Setup
+    </a>
+    {% endif %}
+    {% if user.is_staff %}
+    <a href="/admin/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H3m18 0h-6M3 12h10m8 0h-2M3 19h2m6 0h10"/><circle cx="12" cy="5" r="3"/><circle cx="16" cy="12" r="3"/><circle cx="8" cy="19" r="3"/></svg>
+      Admin
+    </a>
+    {% endif %}
+  </nav>
+  <form method="post" action="{% url 'logout' %}" class="logout">
+    {% csrf_token %}
+    <span>{{ user.get_username }}</span>
+    <button aria-label="Sign out" title="Sign out">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/></svg>
+    </button>
+  </form>
+</aside>
+{% if user.is_staff and project %}
+<dialog aria-labelledby="create-title">
+  <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+  <h2 id="create-title">Add project</h2>
+  {% include 'create.html' %}
+</dialog>
+{% endif %}
+{% endif %}
+<main id="content">
+  {% for message in messages %}<p role="status" class="notice {{ message.tags }}">{{ message }}</p>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

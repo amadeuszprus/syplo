@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="121" height="32" viewBox="0 0 121 32"><title>Syplo</title>
+<g fill="#182236">
+  <rect x="1" y="1" width="12" height="12" rx="2"/>
+  <rect x="16" y="1" width="12" height="12" rx="2"/>
+  <rect x="1" y="16" width="12" height="12" rx="2"/>
+  <rect x="18" y="18" width="12" height="12" rx="2" transform="rotate(18 24 24)" fill="#2456dc"/>
+</g>
+<g fill="none" stroke="#182236" stroke-width="4" stroke-linecap="round">
+  <path d="M56 8C54 3 43 3 43 9.5C43 15 56 13.5 56 20C56 26 45 27 42 21"/>
+  <path d="M61 11L67 24M73 11L66 27Q65 30 62 30"/>
+  <path d="M79 11V30M98 4V24"/>
+  <ellipse cx="85.5" cy="17.5" rx="6.5" ry="7"/>
+  <ellipse cx="110.5" cy="17.5" rx="6.8" ry="7"/>
+</g>
+</svg>

@@ -1,0 +1,5 @@
+<form method="post" action="{% url 'create' %}" class="stack">
+  {% csrf_token %}
+  <label>Project name<input name="name" required maxlength="100" placeholder="Storefront"></label>
+  <button class="primary">Create project</button>
+</form>

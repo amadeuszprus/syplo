@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!manage.py
+!start.sh
+!syplo/
+!tracker/
+!static/
+!templates/
+**/__pycache__

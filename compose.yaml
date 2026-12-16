@@ -1,0 +1,16 @@
+services:
+  syplo:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${SYPLO_PORT:-8321}:8000"
+    volumes:
+      - syplo-data:/data
+    environment:
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      RATE_LIMIT: ${RATE_LIMIT:-120}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+volumes:
+  syplo-data:

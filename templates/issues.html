@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block content %}
+<header>
+  <h1>Issues</h1>
+  {% if deploy %}
+  <button class="filter-toggle" hidden aria-controls="filters" aria-expanded="true">Filters</button>
+  {% endif %}
+  <a class="button" href="{% url 'setup' project.id %}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v13H3zM6 8V3h12v5m-6 4v5m-2-2 2 2 2-2"/></svg>
+    Project DSN
+  </a>
+</header>
+<form class="filters" id="filters">
+  <label class="search">Search
+    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Type or message">
+  </label>
+  <label>Status
+    <select name="status">
+      <option value="all">All issues</option>
+      <option value="open" {% if request.GET.status == 'open' %}selected{% endif %}>Open</option>
+      <option value="resolved" {% if request.GET.status == 'resolved' %}selected{% endif %}>Resolved</option>
+    </select>
+  </label>
+  <label>Environment
+    <select name="environment">
+      <option value="">All environments</option>
+      {% for env in environments %}<option {% if request.GET.environment == env %}selected{% endif %}>{{ env }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Deploy
+    <select name="deploy">
+      <option value="">All deploys</option>
+      {% for d in deploys %}
+      <option value="{{ d.id }}" {% if deploy.id == d.id %}selected{% endif %}>{{ d.release }} · {{ d.environment }} · {{ d.created|date:"M j, H:i" }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="primary">Apply</button>
+</form>
+{% if deploy %}
+<div class="deploy">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M8 5l9 5"/></svg>
+  <strong>{{ deploy.release }}</strong>
+  <span>{{ deploy.environment }}</span>
+  <time>{{ deploy.created|date:"M j, Y · H:i T" }}</time>
+  <a href="{% url 'issues' project.id %}">Clear filters</a>
+</div>
+<div class="jump">
+  {% for title, rows in groups %}
+  <a href="#{{ title|slugify }}">{{ title }} <strong>{{ rows|length }}</strong></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% for title, rows in groups %}
+<section id="{{ title|slugify }}">
+  <h2 class="group" data-title="{{ title }}">
+    {% if title == 'New' %}
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg>
+    {% elif title == 'Regressions' %}
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg>
+    {% endif %}
+    {{ title }} <small>{{ rows|length }}{% if page.has_other_pages %} on this page{% endif %}</small>
+  </h2>
+  {% if rows %}
+  <div class="table">
+    <div class="row heading"><span>Exception</span><span>Release</span><span title="Daily events across releases">14 days</span><span>Events</span><span>Last seen</span></div>
+    {% for i in rows %}
+    <a class="row issue" href="{% url 'detail' i.id %}{% if request.GET %}?filters={{ request.GET.urlencode|urlencode }}{% endif %}">
+      <div>
+        <div class="summary"><strong>{{ i.kind }}</strong><span class="badge {% if i.resolved %}ok{% endif %}">{{ i.resolved|yesno:"Resolved,Open" }}</span></div>
+        <div class="truncate">{{ i.message|default:"No message" }}</div>
+      </div>
+      <div class="version"><code>{{ i.release|default:"—" }}</code><span>{{ i.environment|default:"—" }}</span></div>
+      <span class="trend" aria-label="Daily events over 14 days" title="Daily events · {{ i.trend|join:', ' }}">{% for value in i.trend %}<i data-events="{{ value }}"></i>{% endfor %}</span>
+      <strong class="count">{{ i.count }}</strong>
+      <time title="{{ i.last_seen|date:'Y-m-d H:i:s T' }}">{{ i.last_seen|date:"M j, H:i" }}</time>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    {% if title == 'All issues' and not request.GET %}
+    No issues yet. <a href="{% url 'setup' project.id %}">Send your first event</a>
+    {% else %}
+    No matches in this group. <a href="{% url 'issues' project.id %}">View all issues</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% if page.has_other_pages %}
+<div class="pager">
+  {% if page.has_previous %}<a href="?{{ query }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  Page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?{{ query }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

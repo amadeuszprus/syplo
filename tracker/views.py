@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -15,6 +15,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Event, Issue, Project
+
+SAMPLE = 500
 
 
 def panel(request, template, project, **context):
@@ -127,17 +129,133 @@ def issues(request, pk):
     )
 
 
+def segments(frames):
+    """Group library frames between application frames, like Sentry does."""
+    marked = any(frame.get("in_app") for frame in frames)
+    result = []
+    for frame in frames:
+        if not marked or frame.get("in_app"):
+            result.append({"app": True, "frame": frame})
+        elif result and not result[-1]["app"]:
+            result[-1]["frames"].append(frame)
+        else:
+            result.append({"app": False, "frames": [frame]})
+    opened = False
+    for item in result:
+        frame = item.get("frame")
+        if frame and frame.get("context") and frame.get("lineno"):
+            start = frame["lineno"] - len(frame["context"]["pre"])
+            lines = frame["context"]["pre"] + [frame["context"]["line"]]
+            lines += frame["context"]["post"]
+            frame["lines"] = [
+                (start + n, text, start + n == frame["lineno"])
+                for n, text in enumerate(lines)
+            ]
+            frame["open"], opened = not opened, True
+    return result
+
+
+def moment(value):
+    try:
+        if isinstance(value, (int, float)):
+            return datetime.fromtimestamp(value, UTC)
+        if isinstance(value, str) and value:
+            return datetime.fromisoformat(value)
+    except (ValueError, OverflowError, OSError):
+        pass
+    return None
+
+
+def spread(rows, top=4):
+    total = len(rows)
+    counts = {}
+    for value in rows:
+        if value:
+            counts[value] = counts.get(value, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: -item[1])[:top]
+    return [(value, count, round(100 * count / total)) for value, count in ranked]
+
+
 @login_required
 def detail(request, pk):
     issue = get_object_or_404(Issue, pk=pk)
-    events = list(issue.events.select_related("issue").order_by("-created")[:50])
+    retained = issue.events.order_by("-created", "-pk")
+    sample = list(retained.values("release", "user", "details")[:SAMPLE])
+    wanted = request.GET.get("event", "")[:32]
+    event = retained.filter(event_id=wanted).first() if wanted else None
+    event = event or retained.first()
+    nav = {}
+    if event:
+        older = retained.filter(
+            Q(created__lt=event.created) | Q(created=event.created, pk__lt=event.pk)
+        )
+        newer = issue.events.filter(
+            Q(created__gt=event.created) | Q(created=event.created, pk__gt=event.pk)
+        ).order_by("created", "pk")
+        nav = {
+            "older": older.first(),
+            "newer": newer.first(),
+            "oldest": issue.events.order_by("created", "pk").first(),
+            "latest": retained.first(),
+        }
+    start = timezone.now().date() - timedelta(days=13)
+    trend = [0] * 14
+    for row in (
+        issue.events.filter(created__date__gte=start)
+        .annotate(day=TruncDate("created"))
+        .values("day")
+        .annotate(total=Count("id"))
+    ):
+        trend[(row["day"] - start).days] = row["total"]
+    tags = {}
+    for row in sample:
+        info = row["details"] or {}
+        contexts = info.get("contexts") or {}
+        for key in ("browser", "os", "device", "runtime"):
+            tags.setdefault(key, []).append(contexts.get(key))
+        tags.setdefault("release", []).append(row["release"])
+        tags.setdefault("url", []).append(
+            urlsplit((info.get("request") or {}).get("url", "")).path or None
+        )
+        tags.setdefault("user", []).append(row["user"] or None)
+        for key, value in info.get("tags") or []:
+            if key not in ("browser", "os", "device", "runtime", "release", "url"):
+                tags.setdefault(key, []).append(value)
+    labels = {"os": "Operating system", "url": "URL", "user": "User ID"}
+    distribution = [
+        (labels.get(key, key.replace("_", " ").capitalize()), spread(values))
+        for key, values in tags.items()
+        if any(values)
+    ][:10]
+    details = event.details if event else {}
+    first = issue.events.order_by("created", "pk").first()
     return panel(
         request,
         "detail",
         issue.project,
         issue=issue,
-        events=events,
-        frames=events[0].frames if events else [],
+        event=event,
+        info=details,
+        nav=nav,
+        trend=trend,
+        users=retained.exclude(user="").values("user").distinct().count(),
+        first_release=first.release if first else "",
+        distribution=distribution,
+        sample=len(sample),
+        segments=segments(event.frames if event else []),
+        chain=[
+            dict(cause, segments=segments(cause.get("frames") or []))
+            for cause in details.get("chain") or []
+        ],
+        breadcrumbs=[
+            dict(crumb, when=moment(crumb.get("time")))
+            for crumb in details.get("breadcrumbs") or []
+        ],
+        retained_count=retained.count(),
+        events=[
+            (item, ((item.details or {}).get("contexts") or {}), item.details or {})
+            for item in retained.select_related("issue")[:20]
+        ],
     )
 
 

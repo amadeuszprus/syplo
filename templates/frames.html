@@ -1,0 +1,22 @@
+<ol class="frames">
+  {% for seg in segments %}
+  {% if seg.app %}{% with f=seg.frame %}
+  <li class="frame app">
+    {% if f.lines %}<details {% if f.open %}open{% endif %}><summary>{% endif %}
+    <div class="frame-line"><code class="fn">{{ f.function|default:"(anonymous)" }}</code><code class="file">{{ f.filename|default:"(unknown file)" }}{% if f.lineno %}:{{ f.lineno }}{% if f.colno %}:{{ f.colno }}{% endif %}{% endif %}</code>{% if f.in_app %}<span class="badge">In app</span>{% endif %}</div>
+    {% if f.lines %}</summary>
+    <pre class="code">{% for number, text, hit in f.lines %}<span{% if hit %} class="hit"{% endif %}><i>{{ number }}</i>{{ text }}
+</span>{% endfor %}</pre>
+    </details>{% endif %}
+  </li>
+  {% endwith %}{% else %}
+  <li class="frame lib">
+    <details><summary>{{ seg.frames|length }} library frame{{ seg.frames|length|pluralize }}</summary>
+      <ol>{% for f in seg.frames %}<li class="frame-line"><code class="fn">{{ f.function|default:"(anonymous)" }}</code><code class="file">{{ f.filename|default:"(unknown file)" }}{% if f.lineno %}:{{ f.lineno }}{% endif %}</code></li>{% endfor %}</ol>
+    </details>
+  </li>
+  {% endif %}
+  {% empty %}
+  <li class="frame"><div class="frame-line">The SDK sent no stack frames for this event.</div></li>
+  {% endfor %}
+</ol>

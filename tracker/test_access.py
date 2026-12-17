@@ -94,6 +94,7 @@ class AccessTests(TestCase):
         self.client.post("/login/?next=/settings/account/", self.credentials)
         self.assertRedirects(self.enter(), "/settings/account/")
         self.assertEqual(self.client.get("/settings/team/").status_code, 403)
+        self.assertEqual(self.client.get("/settings/notifications/").status_code, 403)
         self.assertEqual(
             self.client.post("/settings/project/", {"action": "rotate"}).status_code,
             403,
@@ -109,7 +110,8 @@ class AccessTests(TestCase):
         url = f"/settings/project/?project={project.pk}"
         self.client.post(url, {"action": "save", "name": "Cart"})
         self.client.post(
-            url, {"action": "notify", "webhook": "https://example.org/hook"}
+            f"/settings/notifications/?project={project.pk}",
+            {"action": "notify", "webhook": "https://example.org/hook"},
         )
         self.client.post(url, {"action": "rotate", "password": "wrong"})
         project.refresh_from_db()
@@ -131,7 +133,7 @@ class AccessTests(TestCase):
     def test_ntfy_settings(self):
         self.setup_owner()
         project = Project.objects.create(name="Shop")
-        url = f"/settings/project/?project={project.pk}"
+        url = f"/settings/notifications/?project={project.pk}"
         save = {"action": "notify", "webhook": ""}
         self.client.post(
             url,

@@ -317,3 +317,102 @@ class TrackerTests(TestCase):
         deliver(Alert.objects.get(channel="ntfy"))
         post.assert_not_called()
         self.assertFalse(Alert.objects.filter(channel="ntfy").exists())
+
+    def test_event_context(self):
+        payload = {
+            "level": "error",
+            "transaction": "App\\Controller\\VisitController::show",
+            "server_name": "vps-1",
+            "platform": "php",
+            "sdk": {"name": "sentry.php.symfony", "version": "5.17.0"},
+            "user": {"id": 42, "email": "owner@example.org", "ip_address": "10.0.0.1"},
+            "tags": [["locale", "pl"], ["route", "visit_show"]],
+            "contexts": {"runtime": {"name": "php", "version": "8.4.1"}},
+            "request": {
+                "method": "get",
+                "url": "https://app.example.org/visits/7?token=hide#top",
+                "headers": {
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+                    "Cookie": "hide",
+                },
+                "data": "hide",
+            },
+            "breadcrumbs": {
+                "values": [
+                    {
+                        "timestamp": 1797497000.5,
+                        "category": "http",
+                        "type": "http",
+                        "data": {
+                            "method": "GET",
+                            "url": "/api/v1/visits",
+                            "status_code": 500,
+                        },
+                    },
+                    {"timestamp": "2026-12-17T08:00:00Z", "message": "Bearer hide"},
+                ]
+            },
+            "exception": {
+                "values": [
+                    {"type": "PDOException", "value": "Connection refused"},
+                    {
+                        "type": "CartError",
+                        "value": "Broken",
+                        "mechanism": {"type": "generic", "handled": False},
+                        "stacktrace": {
+                            "frames": [
+                                {
+                                    "filename": "vendor/lib.php",
+                                    "function": "call",
+                                    "in_app": False,
+                                },
+                                {
+                                    "filename": "src/Cart.php",
+                                    "function": "total",
+                                    "lineno": 12,
+                                    "in_app": True,
+                                    "pre_context": ["$a = 1;"],
+                                    "context_line": "    throw new CartError();",
+                                    "post_context": ["}"],
+                                    "vars": {"password": "hide"},
+                                },
+                            ]
+                        },
+                    },
+                ]
+            },
+        }
+        self.send(**payload)
+        event = Event.objects.get()
+        info = event.details
+        self.assertNotIn("hide", json.dumps(info))
+        self.assertNotIn("owner@example.org", json.dumps(info))
+        self.assertEqual(event.user, "42")
+        self.assertEqual(info["handled"], False)
+        self.assertEqual(info["contexts"]["browser"], "Chrome 131")
+        self.assertEqual(info["contexts"]["os"], "Windows 10/11")
+        self.assertEqual(info["contexts"]["runtime"], "php 8.4.1")
+        self.assertEqual(info["request"]["method"], "GET")
+        self.assertEqual(info["chain"][0]["kind"], "PDOException")
+        self.assertEqual(info["tags"], [["locale", "pl"], ["route", "visit_show"]])
+        self.assertEqual(info["breadcrumbs"][0]["data"]["status_code"], "500")
+        self.assertEqual(
+            event.frames[0]["context"]["line"], "    throw new CartError();"
+        )
+        self.assertTrue(event.frames[0]["in_app"])
+        self.sign_in()
+        page = self.client.get(f"/issues/{event.issue_id}/")
+        for text in (
+            "Unhandled",
+            "Chrome 131",
+            "Caused by",
+            "1 library frame",
+            "throw new CartError();",
+            "visit_show",
+            "GET /api/v1/visits",
+        ):
+            self.assertContains(page, text)
+        self.send(**payload)
+        older = self.client.get(f"/issues/{event.issue_id}/?event={event.event_id}")
+        self.assertContains(older, "Newer</a>")

@@ -121,7 +121,7 @@ header > :last-child { margin-left: auto }
 .group small { font-size: 13px; line-height: 22px; background: #edf0f5; color: #49556a; border-radius: 6px; padding: 0 7px }
 .table, .empty, dl { border: 1px solid var(--line); border-radius: 9px; overflow: hidden }
 .empty { padding: 24px; color: var(--muted) }
-.row, .event, .trace li { display: grid; align-items: center; gap: 16px; padding: 16px 20px; color: var(--ink) }
+.row, .event { display: grid; align-items: center; gap: 16px; padding: 16px 20px; color: var(--ink) }
 .row { grid-template-columns: minmax(0, 1fr) minmax(108px, 16%) 96px 70px 100px }
 .row > :nth-last-child(-n+2) { text-align: right }
 .heading { background: var(--soft); color: var(--muted); padding-block: 9px; font-size: 12px; font-weight: 550 }
@@ -141,14 +141,7 @@ header > :last-child { margin-left: auto }
 .pager { justify-content: center; margin-top: 24px }
 .back { display: inline-block; margin-bottom: 20px }
 .message { white-space: pre-wrap; font: 15px/1.6 ui-monospace, monospace }
-dl { display: grid; gap: 16px; grid-template-columns: .55fr 1fr 1fr 1.5fr 1.5fr; padding: 20px; background: var(--soft) }
 dd { margin-top: 4px }
-.trace { padding: 0; list-style: none }
-.trace li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) }
-.trace li:first-child { background: #f4f7ff; box-shadow: inset 3px 0 var(--blue) }
-.trace li > :first-child { color: var(--blue) }
-.event { grid-template-columns: 1.8fr 1fr 1fr 1fr 2fr; font-size: 13px }
-.event code:last-child { color: var(--muted); font-size: 12px }
 dialog, .login { width: min(390px, 100%); background: white; border: 1px solid var(--line); padding: 32px; border-radius: 10px; color: var(--ink) }
 dialog::backdrop { background: #141d3044 }
 dialog h2 { margin: 0 0 20px }
@@ -169,7 +162,6 @@ pre { white-space: pre-wrap }
   .filters { grid-template-columns: 1fr 1fr 1fr auto }
   .search { grid-column: 1/-1 }
   .row { grid-template-columns: minmax(0,1fr) 100px 84px 54px 92px; gap: 10px; padding-inline: 12px }
-  dl { grid-template-columns: repeat(3, 1fr) }
 }
 @media (max-width: 920px) {
   body:has(aside) { padding-left: 0 }
@@ -204,10 +196,6 @@ pre { white-space: pre-wrap }
   .count { justify-self: end; grid-column: 2/4 }
   .count::after { content: " events"; font-weight: 400; color: var(--muted) }
   .deploy { gap: 6px 12px }
-  dl, .event { grid-template-columns: 1fr 1fr }
-  .trace li { grid-template-columns: 1fr; gap: 4px }
-  .event { gap: 8px }
-  .event > :last-child { grid-column: span 2 }
   .snippet { display: block }
   .snippet code { display: block; margin-bottom: 12px }
 }
@@ -227,9 +215,6 @@ section { scroll-margin-top: 16px }
   .issue .truncate { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
   .issue .summary strong { white-space: normal }
   .switch > div { max-width: calc(100vw - 90px) }
-  .event time, dl > :nth-child(n+4) { grid-column: span 2 }
-  .event strong { grid-row: 2; grid-column: 1 }
-  .event code { grid-column: span 2 }
 }
 
 .auth { margin: 3vh auto; width: min(440px,100%) }
@@ -267,4 +252,84 @@ label.check input { width: 18px; height: 18px; min-height: 0 }
   .prefs .member > summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto }
   .member > summary strong { grid-column: 1/-1 }
   nav a { font-size: 13px }
+}
+
+/* Issue detail */
+dl { display: grid; gap: 16px; padding: 20px; background: var(--soft) }
+.event { font-size: 13px }
+.issue-head { gap: 8px }
+.issue-head h1 { margin-right: 4px }
+.alert, .level-error, .level-fatal { background: #fde8e3; color: #a3301a }
+.level-warning { background: #fdf1dc; color: #8a5300 }
+.culprit { margin: -8px 0 20px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 12px }
+.culprit code { color: var(--ink) }
+.stats { grid-template-columns: repeat(4, minmax(0, 1fr)) 1.4fr; align-items: start }
+.stats small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px }
+.stats dd { font-size: 18px; letter-spacing: -.02em }
+.trend.wide { width: 100%; height: 28px }
+.issue-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; margin-top: 32px; align-items: start }
+.issue-main > h2:first-child, .issue-main > .event-bar + h2 { margin-top: 24px }
+.event-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--soft); border-radius: 8px }
+.event-bar > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.pager-nav { display: flex; gap: 6px; margin: 0 }
+.pager-nav .button { min-height: 32px; padding: 4px 10px; font-size: 13px }
+.pager-nav [aria-disabled] { color: #9aa5b8; cursor: default; background: white }
+.exception { margin: 0 0 12px; color: var(--ink); font-size: 14px }
+.caused { margin-top: 24px }
+.caused > span:first-child { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px }
+.frames { list-style: none; padding: 0; margin: 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden }
+.frames > li + li { border-top: 1px solid var(--line) }
+.frame summary { display: block; width: 100%; border: 0; border-radius: 0; padding: 0; min-height: 0; font-weight: 400; background: transparent }
+.frame summary:hover { background: #f5f8ff }
+.frame-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 16px; align-items: center; padding: 12px 20px }
+.frame.app .fn { color: var(--blue) }
+.frames > .app:first-child { box-shadow: inset 3px 0 var(--blue) }
+.frame.lib summary { padding: 10px 20px; color: var(--muted); font-size: 13px }
+.frame.lib ol { list-style: none; padding: 0; margin: 0; background: var(--soft) }
+.frame.lib .frame-line { padding-block: 8px; color: var(--muted) }
+.frame.lib .frame-line + .frame-line { border-top: 1px dashed var(--line) }
+.code { margin: 0; padding: 8px 0; background: #182236; color: #c9d3e6; overflow-x: auto }
+.code span { display: block; padding: 0 20px; white-space: pre }
+.code i { display: inline-block; width: 44px; color: #6b7a96; font-style: normal; user-select: none }
+.code .hit { background: #2a3d6b; color: white }
+.crumb { display: grid; grid-template-columns: 70px 130px minmax(0, 1fr) 60px; gap: 12px; align-items: start; padding: 10px 20px; font-size: 13px }
+.crumb .badge { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.crumb code { display: block; color: var(--muted) }
+.crumb .level { color: var(--muted); text-align: right }
+.crumb.bad { background: #fff6f3 }
+.crumb.bad .level { color: #a3301a }
+.facts { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); background: white }
+.hint { font-size: 13px; margin: -4px 0 12px }
+.chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px }
+.chips li { border: 1px solid var(--line); border-radius: 6px; font-size: 13px; padding: 3px 8px }
+.chips span { color: var(--muted); margin-right: 6px }
+.events .event { grid-template-columns: 130px 90px minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.6fr); padding-block: 10px }
+.events a.event:hover { background: #f5f8ff; text-decoration: none }
+.events .current { background: var(--tint); box-shadow: inset 3px 0 var(--blue) }
+.facets { position: sticky; top: 24px }
+.facets > h2 { margin-top: 24px }
+.facets > p { font-size: 13px; margin: 4px 0 16px }
+.facets section + section { margin-top: 18px }
+.facets h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em }
+.facet { position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; font-size: 13px; border-radius: 5px; background: var(--soft); overflow: hidden }
+.facet + .facet { margin-top: 4px }
+.facet i { position: absolute; inset: 0 auto 0 0; background: #dde6fb; z-index: 0 }
+.facet > :not(i) { position: relative; z-index: 1 }
+.facet b { font-weight: 600 }
+@media (max-width: 1080px) {
+  .issue-grid { grid-template-columns: minmax(0, 1fr); gap: 8px }
+  .facets { position: static }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .stats > :last-child { grid-column: 1 / -1 }
+}
+@media (max-width: 740px) {
+  .frame-line { grid-template-columns: 1fr; gap: 2px; padding-inline: 16px }
+  .crumb { grid-template-columns: 64px minmax(0, 1fr); padding-inline: 16px }
+  .crumb > div { grid-column: 1 / -1 }
+  .crumb .level { display: none }
+  .events .event { grid-template-columns: 1fr 1fr; gap: 4px 12px }
+  .events .event > :nth-child(n+4) { grid-column: 1 / -1 }
+  .events .heading { display: none }
+  .event-bar { padding: 12px }
+  .pager-nav .button { min-height: 44px }
 }

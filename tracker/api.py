@@ -37,6 +37,8 @@ def record(project, event_id, data):
         return
     now = timezone.now()
     frames = data.pop("frames")
+    details = data.pop("details")
+    user = data.pop("user")
     origin = frames[0] if frames else {}
     signature = [
         data["kind"],
@@ -77,6 +79,8 @@ def record(project, event_id, data):
         classification=classification,
         release=issue.release,
         frames=frames,
+        details=details,
+        user=user,
     )
     if classification != "repeat":
         Alert.objects.bulk_create(
@@ -115,6 +119,8 @@ def ingest(request, pk):
     ):
         data = envelopes.extract(event)
         mapping.remap(project, data["frames"])
+        for cause in data["details"]["chain"]:
+            mapping.remap(project, cause["frames"])
         record(project, event_id, data)
         result["id"] = event_id
     return JsonResponse(result)

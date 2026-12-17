@@ -9,7 +9,7 @@ urlpatterns = [
     path("login/", access.sign_in, name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     re_path(
-        r"^settings/(?P<tab>account|project|team)/$",
+        r"^settings/(?P<tab>account|project|notifications|team)/$",
         preferences.settings,
         name="settings",
     ),

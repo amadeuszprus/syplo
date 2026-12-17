@@ -137,21 +137,10 @@ def settings(request, tab):
     elif tab == "project":
         if not project:
             return redirect("home")
-        data["saved"] = {
-            "ntfy": project.ntfy,
-            "token": bool(project.ntfy_token),
-            "webhook": project.webhook,
-        }
         form = ProjectForm(post if action == "save" else None, instance=project)
-        notify = NotifyForm(post if action == "notify" else None, instance=project)
-        data["notify"] = notify
         if form.is_valid():
             project.save(update_fields=["name"])
             messages.success(request, "Project saved.")
-            return redirect(request.get_full_path())
-        if notify.is_valid():
-            project.save(update_fields=["ntfy", "ntfy_token", "webhook"])
-            messages.success(request, "Notifications saved.")
             return redirect(request.get_full_path())
         if action in ("rotate", "delete"):
             if not request.user.check_password(request.POST.get("password", "")):
@@ -166,6 +155,19 @@ def settings(request, tab):
                 return redirect("home")
             else:
                 messages.error(request, "Enter the exact project name to delete it.")
+            return redirect(request.get_full_path())
+    elif tab == "notifications":
+        if not project:
+            return redirect("home")
+        data["saved"] = {
+            "ntfy": project.ntfy,
+            "token": bool(project.ntfy_token),
+            "webhook": project.webhook,
+        }
+        form = NotifyForm(post if action == "notify" else None, instance=project)
+        if form.is_valid():
+            project.save(update_fields=["ntfy", "ntfy_token", "webhook"])
+            messages.success(request, "Notifications saved.")
             return redirect(request.get_full_path())
     else:
         form = NewMember(post if action == "create" else None)

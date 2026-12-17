@@ -2,43 +2,123 @@
 {% block title %}{{ issue.kind }}{% endblock %}
 {% block content %}
 <a href="{% url 'issues' project.id %}{% if request.GET.filters %}?{{ request.GET.filters }}{% endif %}" class="back">← Issues</a>
-<header>
+<header class="issue-head">
   <h1>{{ issue.kind }}</h1>
   <span class="badge {% if issue.resolved %}ok{% endif %}">{{ issue.resolved|yesno:"Resolved,Open" }}</span>
+  {% if info.level %}<span class="badge level-{{ info.level }}">{{ info.level|capfirst }}</span>{% endif %}
+  {% if info.handled is False %}<span class="badge alert">Unhandled</span>{% elif info.handled %}<span class="badge">Handled</span>{% endif %}
   <form method="post" action="{% url 'toggle' issue.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
     {% csrf_token %}
     <button class="primary">{{ issue.resolved|yesno:"Reopen,Resolve" }} issue</button>
   </form>
 </header>
 <p class="message">{{ issue.message|default:"No message" }}</p>
-<dl>
+{% if info.transaction or info.request.url %}
+<p class="culprit">{% if info.transaction %}<code>{{ info.transaction }}</code>{% endif %}{% if info.request.url %} <span>{{ info.request.method }} {{ info.request.url }}</span>{% endif %}</p>
+{% endif %}
+<dl class="stats">
   <div><dt>Events</dt><dd>{{ issue.count }}</dd></div>
-  <div><dt>Environment</dt><dd>{{ issue.environment|default:"—" }}</dd></div>
-  <div><dt>Release</dt><dd>{{ issue.release|default:"—" }}</dd></div>
-  <div><dt>First seen</dt><dd>{{ issue.first_seen|date:"M j, Y H:i:s T" }}</dd></div>
-  <div><dt>Last seen</dt><dd>{{ issue.last_seen|date:"M j, Y H:i:s T" }}</dd></div>
+  <div><dt>Users</dt><dd>{{ users }}</dd></div>
+  <div><dt>First seen</dt><dd title="{{ issue.first_seen|date:'Y-m-d H:i:s T' }}">{{ issue.first_seen|timesince }} ago</dd><small>{{ issue.first_seen|date:"M j, H:i" }}{% if first_release %} · <code>{{ first_release }}</code>{% endif %}</small></div>
+  <div><dt>Last seen</dt><dd title="{{ issue.last_seen|date:'Y-m-d H:i:s T' }}">{{ issue.last_seen|timesince }} ago</dd><small>{{ issue.last_seen|date:"M j, H:i" }} · <code>{{ issue.release }}</code></small></div>
+  <div><dt>14 days · {{ issue.environment }}</dt><dd><span class="trend wide" aria-label="Daily events over 14 days" title="Daily events · {{ trend|join:', ' }}">{% for value in trend %}<i data-events="{{ value }}"></i>{% endfor %}</span></dd></div>
 </dl>
+<div class="issue-grid">
+<div class="issue-main">
+{% if event %}
+<div class="event-bar">
+  <div><strong>Event</strong> <code>{{ event.event_id|truncatechars:13 }}</code> <time title="{{ event.created|date:'Y-m-d H:i:s T' }}">{{ event.created|date:"M j, Y H:i:s" }}</time> <span class="badge">{{ event.classification|capfirst }}</span></div>
+  <nav class="pager-nav" aria-label="Events of this issue">
+    {% with base=request.path %}
+    {% if nav.oldest and nav.oldest != event %}<a class="button" href="{{ base }}?event={{ nav.oldest.event_id }}">Oldest</a>{% else %}<span class="button" aria-disabled="true">Oldest</span>{% endif %}
+    {% if nav.older %}<a class="button" href="{{ base }}?event={{ nav.older.event_id }}">Older</a>{% else %}<span class="button" aria-disabled="true">Older</span>{% endif %}
+    {% if nav.newer %}<a class="button" href="{{ base }}?event={{ nav.newer.event_id }}">Newer</a>{% else %}<span class="button" aria-disabled="true">Newer</span>{% endif %}
+    {% if nav.latest and nav.latest != event %}<a class="button" href="{{ base }}">Latest</a>{% else %}<span class="button" aria-disabled="true">Latest</span>{% endif %}
+    {% endwith %}
+  </nav>
+</div>
+{% endif %}
+
 <h2>Stack trace</h2>
-<ol class="table trace">
-  {% for frame in frames %}
-  <li>
-    <code>{{ frame.function|default:"(anonymous)" }}</code>
-    <code>{{ frame.filename|default:"(unknown file)" }}{% if frame.lineno %}:{{ frame.lineno }}{% if frame.colno %}:{{ frame.colno }}{% endif %}{% endif %}</code>
-  </li>
-  {% empty %}
-  <li>The SDK sent no stack frames for this event.</li>
-  {% endfor %}
-</ol>
-<h2>Recent events</h2>
-<div class="table">
-  {% for event in events %}
-  <div class="event">
-    <time>{{ event.created|date:"M j, Y H:i:s T" }}</time>
-    <strong>{{ event.classification|capfirst }}</strong>
-    <span>{{ event.environment|default:"—" }}</span>
-    <code>{{ event.release|default:"—" }}</code>
-    <code>{{ event.event_id }}</code>
+<p class="exception"><strong>{{ issue.kind }}</strong>{% if event %}: {{ issue.message|truncatechars:300 }}{% endif %}{% if info.mechanism and info.mechanism != "generic" %} <span class="badge">{{ info.mechanism }}</span>{% endif %}</p>
+{% include 'frames.html' with segments=segments %}
+{% for cause in chain %}
+<p class="exception caused"><span>Caused by</span> <strong>{{ cause.kind }}</strong>: {{ cause.message|truncatechars:300 }}</p>
+{% include 'frames.html' with segments=cause.segments %}
+{% endfor %}
+
+{% if breadcrumbs %}
+<h2>Breadcrumbs</h2>
+<div class="table crumbs">
+  {% for crumb in breadcrumbs %}
+  <div class="crumb{% if crumb.level == 'error' or crumb.level == 'fatal' %} bad{% endif %}">
+    <time>{% if crumb.when %}{{ crumb.when|date:"H:i:s" }}{% endif %}</time>
+    <span class="badge">{{ crumb.category|default:crumb.type|default:"log" }}</span>
+    <div>
+      {% if crumb.message %}<div>{{ crumb.message }}</div>{% endif %}
+      {% if crumb.data.url %}<code>{{ crumb.data.method }} {{ crumb.data.url }}{% if crumb.data.status_code %} → {{ crumb.data.status_code }}{% endif %}</code>{% endif %}
+      {% if crumb.data.to %}<code>{{ crumb.data.from }} → {{ crumb.data.to }}</code>{% endif %}
+    </div>
+    <span class="level">{{ crumb.level }}</span>
   </div>
-  {% empty %}<p>No retained events.</p>{% endfor %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if info.request.url %}
+<h2>Request</h2>
+<div class="snippet"><code><strong>{{ info.request.method|default:"GET" }}</strong> {{ info.request.url }}</code></div>
+{% endif %}
+
+{% if event %}
+<h2>Context</h2>
+<dl class="facts">
+  {% if info.contexts.browser %}<div><dt>Browser</dt><dd>{{ info.contexts.browser }}</dd></div>{% endif %}
+  {% if info.contexts.os %}<div><dt>Operating system</dt><dd>{{ info.contexts.os }}</dd></div>{% endif %}
+  {% if info.contexts.device %}<div><dt>Device</dt><dd>{{ info.contexts.device }}</dd></div>{% endif %}
+  {% if info.contexts.runtime %}<div><dt>Runtime</dt><dd>{{ info.contexts.runtime }}</dd></div>{% endif %}
+  {% if info.server %}<div><dt>Server</dt><dd>{{ info.server }}</dd></div>{% endif %}
+  <div><dt>Environment</dt><dd>{{ event.environment }}</dd></div>
+  <div><dt>Release</dt><dd><code>{{ event.release }}</code></dd></div>
+  {% if event.user %}<div><dt>User ID</dt><dd><code>{{ event.user }}</code></dd></div>{% endif %}
+  {% if info.platform %}<div><dt>Platform</dt><dd>{{ info.platform }}</dd></div>{% endif %}
+  {% if info.sdk %}<div><dt>SDK</dt><dd>{{ info.sdk }}</dd></div>{% endif %}
+  {% if event.deploy %}<div><dt>Deploy</dt><dd>{{ event.deploy.created|date:"M j, H:i" }}</dd></div>{% endif %}
+</dl>
+{% if not info %}<p>This event arrived before Syplo stored context. Newer events show browser, request, breadcrumbs and more.</p>{% endif %}
+{% endif %}
+
+{% if info.tags %}
+<h2>Tags</h2>
+<ul class="chips">{% for key, value in info.tags %}<li><span>{{ key }}</span>{{ value }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>Recent events</h2>
+<p class="hint">Latest {{ events|length }} of {{ retained_count }} retained event{{ retained_count|pluralize }}. Select one to inspect it.</p>
+<div class="table events">
+  <div class="event heading"><span>Time</span><span>Type</span><span>Release</span><span>Browser / runtime</span><span>URL</span></div>
+  {% for item, where, extra in events %}
+  <a class="event{% if item == event %} current{% endif %}" href="{{ request.path }}?event={{ item.event_id }}">
+    <time>{{ item.created|date:"M j, H:i:s" }}</time>
+    <span>{{ item.classification|capfirst }}</span>
+    <code>{{ item.release|default:"-" }}</code>
+    <span>{% firstof where.browser where.runtime "-" %}</span>
+    <span class="truncate">{% firstof extra.request.url "-" %}</span>
+  </a>
+  {% empty %}<p class="empty">No retained events.</p>{% endfor %}
+</div>
+</div>
+<div class="facets">
+  <h2>Tag summary</h2>
+  <p>Most common values in the last {{ sample }} event{{ sample|pluralize }}.</p>
+  {% for name, values in distribution %}
+  <section>
+    <h3>{{ name }}</h3>
+    {% for value, count, share in values %}
+    <div class="facet" title="{{ count }} event{{ count|pluralize }}"><span class="truncate">{{ value }}</span><b>{{ share }}%</b><i style="width: {{ share }}%"></i></div>
+    {% endfor %}
+  </section>
+  {% empty %}<p>No tags yet. Newer events add browser, system, release and URL.</p>{% endfor %}
+</div>
 </div>
 {% endblock %}

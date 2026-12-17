@@ -62,6 +62,7 @@ def remap(project, frames):
         except (IndexError, KeyError):
             continue
         if token and token.src:
+            frame.pop("context", None)
             frame.update(
                 filename=token.src,
                 function=token.name or frame["function"],

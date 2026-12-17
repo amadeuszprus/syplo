@@ -56,6 +56,8 @@ class Event(models.Model):
     release = models.CharField(max_length=200)
     classification = models.CharField(max_length=12)
     frames = models.JSONField()
+    details = models.JSONField(default=dict)
+    user = models.CharField(max_length=128, blank=True, default="")
 
     @property
     def environment(self):

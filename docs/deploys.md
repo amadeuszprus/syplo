@@ -29,7 +29,7 @@ If both new and regression events exist for one issue in a deploy, regression ta
 
 ## Webhook
 
-Set **Settings → Project → Notifications → Webhook URL** to a trusted HTTPS receiver. Leave it empty to disable delivery. A new issue or regression queues a JSON POST even if CI has not registered a deploy. Repeats only update the issue and event history.
+Set **Settings → Notifications → Webhook URL** to a trusted HTTPS receiver. Leave it empty to disable delivery. A new issue or regression queues a JSON POST even if CI has not registered a deploy. Repeats only update the issue and event history.
 
 ```json
 {
@@ -47,6 +47,6 @@ The container runs a separate process that reads pending alerts from SQLite. Ret
 
 ## ntfy
 
-Set **Settings → Project → Notifications → Topic address** to the server address followed by the topic name, for example `https://ntfy.sh/my-alerts` or a topic on your own ntfy server. Topic names may contain letters, digits, `-` and `_`. For a protected topic add an access token with write permission. Syplo never displays the saved token. Leave the field blank on later saves to keep it, or tick **Remove the saved token**. Clearing the topic address also removes the token. Each channel shows **On** or **Off** and where it sends.
+Set **Settings → Notifications → Topic address** to the server address followed by the topic name, for example `https://ntfy.sh/my-alerts` or a topic on your own ntfy server. Topic names may contain letters, digits, `-` and `_`. For a protected topic add an access token with write permission. Syplo never displays the saved token. Leave the field blank on later saves to keep it, or tick **Remove the saved token**. Clearing the topic address also removes the token. Each channel shows **On** or **Off** and where it sends.
 
 New issues and regressions send a push with the project name, classification, error type, message, environment and release. Regressions use high priority. When `PUBLIC_URL` is set, tapping the notification opens the issue. The push goes to the server root as JSON, so messages with non-ASCII characters arrive intact. Delivery uses the same queue and retry schedule as the webhook, independently for each channel. On public servers such as ntfy.sh anyone who knows the topic name can read it, so pick a long random name or use a token.

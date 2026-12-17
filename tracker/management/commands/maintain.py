@@ -32,35 +32,76 @@ def prune():
                 model.objects.filter(pk__in=ids).delete()
 
 
+def webhook(event, project):
+    return requests.post(
+        project.webhook,
+        json={
+            "project": project.name,
+            "issue_id": event.issue_id,
+            "event_id": event.event_id,
+            "classification": event.classification,
+            "kind": event.issue.kind,
+            "environment": event.environment,
+            "release": event.release,
+        },
+        timeout=(3, 5),
+        allow_redirects=False,
+        stream=True,
+    )
+
+
+def ntfy(event, project):
+    issue = event.issue
+    server, _, topic = project.ntfy.rstrip("/").rpartition("/")
+    regression = event.classification == "regression"
+    label = "Regression" if regression else "New issue"
+    details = " · ".join(filter(None, [event.environment, event.release]))
+    message = {
+        "topic": topic,
+        "title": f"{project.name}: {label} {issue.kind}"[:250],
+        "message": f"{(issue.message or issue.kind)[:1000]}\n{details}".strip(),
+        "priority": 4 if regression else 3,
+        "tags": ["rotating_light" if regression else "warning"],
+    }
+    if settings.PUBLIC_URL:
+        message["click"] = f"{settings.PUBLIC_URL}/issues/{issue.pk}/"
+    headers = {}
+    if project.ntfy_token:
+        headers["Authorization"] = f"Bearer {project.ntfy_token}"
+    return requests.post(
+        server + "/",
+        json=message,
+        headers=headers,
+        timeout=(3, 5),
+        allow_redirects=False,
+        stream=True,
+    )
+
+
+SENDERS = {"webhook": webhook, "ntfy": ntfy}
+
+
 def deliver(alert):
     event = alert.event
     project = event.project
-    if not project.webhook:
+    send = SENDERS.get(alert.channel)
+    if not send or not getattr(project, alert.channel):
         alert.delete()
         return
     try:
-        with requests.post(
-            project.webhook,
-            json={
-                "project": project.name,
-                "issue_id": event.issue_id,
-                "event_id": event.event_id,
-                "classification": event.classification,
-                "kind": event.issue.kind,
-                "environment": event.environment,
-                "release": event.release,
-            },
-            timeout=(3, 5),
-            allow_redirects=False,
-            stream=True,
-        ) as response:
+        with send(event, project) as response:
             if 200 <= response.status_code < 300:
                 alert.delete()
                 return
     except requests.RequestException:
         pass
     alert.attempts += 1
-    log.warning("Webhook failed for alert %s on attempt %s", alert.pk, alert.attempts)
+    log.warning(
+        "%s delivery failed for alert %s on attempt %s",
+        alert.channel,
+        alert.pk,
+        alert.attempts,
+    )
     if alert.attempts >= 5:
         alert.delete()
     else:
@@ -69,7 +110,7 @@ def deliver(alert):
 
 
 class Command(BaseCommand):
-    help = "Prune expired data and deliver webhook notifications."
+    help = "Prune expired data and deliver webhook and ntfy notifications."
 
     def add_arguments(self, parser):
         parser.add_argument("--once", action="store_true")

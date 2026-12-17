@@ -44,3 +44,9 @@ Set **Settings → Project → Webhook URL** to a trusted HTTPS receiver. Leave 
 ```
 
 The container runs a separate process that reads pending alerts from SQLite. Return a 2xx response. Failures are logged and retried after roughly 30, 60, 120 and 240 seconds. After five failed attempts the alert is dropped. Delivery can repeat after a crash. Deduplicate by project and event ID. Payloads are unsigned and contain untrusted strings. Protect the receiver and restrict access to project administration. Changing the URL also redirects pending notifications to the new destination.
+
+## ntfy
+
+Set **Settings → Project → ntfy topic URL** to the full topic address, for example `https://ntfy.sh/my-alerts` or a topic on your own ntfy server. Topic names may contain letters, digits, `-` and `_`. For a protected topic add an access token with write permission. Syplo never displays the saved token. Leave the field blank on later saves to keep it. Clearing the topic URL also removes the token.
+
+New issues and regressions send a push with the project name, classification, error type, message, environment and release. Regressions use high priority. When `PUBLIC_URL` is set, tapping the notification opens the issue. The push goes to the server root as JSON, so messages with non-ASCII characters arrive intact. Delivery uses the same queue and retry schedule as the webhook, independently for each channel. On public servers such as ntfy.sh anyone who knows the topic name can read it, so pick a long random name or use a token.

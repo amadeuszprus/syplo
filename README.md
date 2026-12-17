@@ -28,14 +28,14 @@ Keep the installation private until you have created the administrator. The firs
 3. Look for HTTP 200 and **First event received**. Open **View issues** and click **TestError**. Resolve it, then run the command again to see a regression in the event history.
 4. Copy the DSN into your SDK. For remote clients, configure [HTTPS and your public origin](docs/self-hosting.md) first.
 
-All accounts require an authenticator app at sign-in. Use **Settings** for passwords, devices, team access, project credentials and webhooks. See [account recovery](docs/self-hosting.md#accounts-and-recovery).
+All accounts require an authenticator app at sign-in. Use **Settings** for passwords, devices, team access, project credentials, webhooks and ntfy alerts. See [account recovery](docs/self-hosting.md#accounts-and-recovery).
 
 For background operation use `docker compose up --build -d`. Keep the data volume when restarting or updating.
 
 ## Guides
 
 - [Connect JavaScript and PHP, upload source maps and check SDK versions](docs/sdk-setup.md)
-- [Register a deploy from CI, classify issues and deliver webhook alerts](docs/deploys.md)
+- [Register a deploy from CI, classify issues and deliver webhook and ntfy alerts](docs/deploys.md)
 - [Host on a VPS, review stored fields, back up SQLite and troubleshoot](docs/self-hosting.md)
 - [Read the verification notes and local burst results](docs/verification.md)
 - [Run locally and contribute](CONTRIBUTING.md)

@@ -1,4 +1,6 @@
+import re
 import secrets
+from urllib.parse import urlsplit
 
 from django import forms
 from django.contrib import messages
@@ -23,15 +25,50 @@ from .access import begin_challenge
 from .models import Project
 from .views import panel
 
+TOPIC = re.compile(r"[-_A-Za-z0-9]{1,64}")
+
 
 class ProjectForm(forms.ModelForm):
     webhook = forms.URLField(
         required=False, assume_scheme="https", max_length=200, label="Webhook URL"
     )
+    ntfy = forms.URLField(
+        required=False, assume_scheme="https", max_length=200, label="ntfy topic URL"
+    )
+    ntfy_token = forms.CharField(
+        required=False,
+        max_length=200,
+        label="ntfy access token",
+        widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
+    )
 
     class Meta:
         model = Project
-        fields = ("name", "webhook")
+        fields = ("name", "webhook", "ntfy", "ntfy_token")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.saved_token = self.instance.ntfy_token
+        if self.saved_token:
+            self.fields["ntfy_token"].widget.attrs["placeholder"] = "Saved"
+
+    def clean_ntfy(self):
+        url = self.cleaned_data["ntfy"]
+        parts = urlsplit(url)
+        topic = parts.path.rstrip("/").rpartition("/")[2]
+        if url and (parts.query or parts.fragment or not TOPIC.fullmatch(topic)):
+            raise forms.ValidationError(
+                "Use the full topic URL, for example https://ntfy.sh/my-alerts."
+            )
+        return url.rstrip("/")
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("ntfy"):
+            data["ntfy_token"] = ""
+        elif not data.get("ntfy_token"):
+            data["ntfy_token"] = self.saved_token
+        return data
 
 
 class NewMember(UserCreationForm):
@@ -82,7 +119,7 @@ def settings(request, tab):
             return redirect("home")
         form = ProjectForm(post if action == "save" else None, instance=project)
         if form.is_valid():
-            project.save(update_fields=["name", "webhook"])
+            project.save(update_fields=["name", "webhook", "ntfy", "ntfy_token"])
             messages.success(request, "Project saved.")
             return redirect(request.get_full_path())
         if action in ("rotate", "delete"):

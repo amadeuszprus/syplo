@@ -128,6 +128,30 @@ class AccessTests(TestCase):
         )
         self.assertFalse(Project.objects.exists())
 
+    def test_ntfy_settings(self):
+        self.setup_owner()
+        project = Project.objects.create(name="Shop")
+        url = f"/settings/project/?project={project.pk}"
+        save = {"action": "save", "name": "Shop", "webhook": ""}
+        self.client.post(
+            url,
+            {**save, "ntfy": "https://push.example.org/alerts/", "ntfy_token": "tk_1"},
+        )
+        project.refresh_from_db()
+        self.assertEqual(project.ntfy, "https://push.example.org/alerts")
+        self.assertEqual(project.ntfy_token, "tk_1")
+        self.assertNotContains(self.client.get(url), "tk_1")
+        self.client.post(url, {**save, "ntfy": "https://push.example.org/alerts"})
+        project.refresh_from_db()
+        self.assertEqual(project.ntfy_token, "tk_1")
+        response = self.client.post(
+            url, {**save, "ntfy": "https://push.example.org/?topic=alerts"}
+        )
+        self.assertContains(response, "Use the full topic URL")
+        self.client.post(url, {**save, "ntfy": ""})
+        project.refresh_from_db()
+        self.assertEqual((project.ntfy, project.ntfy_token), ("", ""))
+
     def test_team_access(self):
         self.setup_owner()
         url = "/settings/team/"

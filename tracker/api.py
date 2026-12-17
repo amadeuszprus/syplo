@@ -78,8 +78,12 @@ def record(project, event_id, data):
         release=issue.release,
         frames=frames,
     )
-    if project.webhook and classification != "repeat":
-        Alert.objects.create(event=event)
+    if classification != "repeat":
+        Alert.objects.bulk_create(
+            Alert(event=event, channel=channel)
+            for channel in Alert.CHANNELS
+            if getattr(project, channel)
+        )
 
 
 def ingest(request, pk):

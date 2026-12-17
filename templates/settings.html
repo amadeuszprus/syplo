@@ -24,7 +24,7 @@
 <h2>{{ project.name }}</h2>
 <p>Project ID {{ project.pk }} · <a href="{% url 'setup' project.pk %}">DSN and setup instructions</a></p>
 <form class="stack" method="post">{% csrf_token %}{% include 'fields.html' %}
-<small>Receive a POST for each new issue and regression. Leave blank to disable alerts.</small>
+<small>Each new issue and regression sends a POST to the webhook and a push to the ntfy topic. Leave a URL blank to turn that channel off. Leave the token blank to keep the saved one.</small>
 <button class="primary" name="action" value="save">Save project</button></form>
 <h2>CI token</h2>
 <p>Use this secret to register deploys and upload source maps. Keep it out of client code.</p>

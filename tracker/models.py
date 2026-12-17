@@ -15,6 +15,8 @@ class Project(models.Model):
     )
     token = models.CharField(max_length=64, default=secrets.token_hex)
     webhook = models.URLField(blank=True)
+    ntfy = models.URLField(blank=True)
+    ntfy_token = models.CharField(max_length=200, blank=True)
     minute = models.BigIntegerField(default=0, editable=False)
     requests = models.IntegerField(default=0, editable=False)
 
@@ -74,6 +76,12 @@ class SourceMap(models.Model):
 
 
 class Alert(models.Model):
-    event = models.OneToOneField(Event, on_delete=models.CASCADE)
+    CHANNELS = ("webhook", "ntfy")
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE)
+    channel = models.CharField(max_length=12, default="webhook")
     attempts = models.IntegerField(default=0)
     due = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = (("event", "channel"),)

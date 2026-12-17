@@ -2,7 +2,7 @@ import gzip
 import json
 import uuid
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import requests
 from django.contrib.auth.models import User
@@ -269,3 +269,51 @@ class TrackerTests(TestCase):
             thread.join()
         self.assertEqual(received[0]["classification"], "new")
         self.assertFalse(Alert.objects.exists())
+
+    @override_settings(PUBLIC_URL="https://errors.example.org")
+    @patch("tracker.management.commands.maintain.requests.post")
+    def test_ntfy_delivery(self, post):
+        post.return_value.__enter__.return_value = MagicMock(status_code=200)
+        self.p.ntfy = "https://push.example.org/shop-alerts"
+        self.p.ntfy_token = "tk_secret"
+        self.p.save()
+        self.send(msg="Cart is empty")
+        self.send(msg="Cart is empty")
+        self.assertEqual(
+            sorted(Alert.objects.values_list("channel", flat=True)), ["ntfy", "webhook"]
+        )
+        deliver(Alert.objects.get(channel="ntfy"))
+        url = post.call_args.args[0]
+        message = post.call_args.kwargs["json"]
+        issue = Issue.objects.get()
+        self.assertEqual(url, "https://push.example.org/")
+        self.assertEqual(message["topic"], "shop-alerts")
+        self.assertEqual(message["title"], "Store: New issue CartError")
+        self.assertEqual(message["message"], "Cart is empty\nproduction · v2")
+        self.assertEqual(
+            message["click"], f"https://errors.example.org/issues/{issue.pk}/"
+        )
+        self.assertEqual(
+            post.call_args.kwargs["headers"], {"Authorization": "Bearer tk_secret"}
+        )
+        self.assertEqual(
+            list(Alert.objects.values_list("channel", flat=True)), ["webhook"]
+        )
+        issue.resolved = True
+        issue.save()
+        self.send(msg="Cart is empty")
+        deliver(Alert.objects.get(channel="ntfy"))
+        message = post.call_args.kwargs["json"]
+        self.assertEqual(message["title"], "Store: Regression CartError")
+        self.assertEqual(message["priority"], 4)
+
+    @patch("tracker.management.commands.maintain.requests.post")
+    def test_removed_channel_drops_alert(self, post):
+        self.p.ntfy = "https://push.example.org/shop-alerts"
+        self.p.save()
+        self.send()
+        self.p.ntfy = ""
+        self.p.save()
+        deliver(Alert.objects.get(channel="ntfy"))
+        post.assert_not_called()
+        self.assertFalse(Alert.objects.filter(channel="ntfy").exists())

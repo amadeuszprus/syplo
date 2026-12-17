@@ -24,8 +24,32 @@
 <h2>{{ project.name }}</h2>
 <p>Project ID {{ project.pk }} · <a href="{% url 'setup' project.pk %}">DSN and setup instructions</a></p>
 <form class="stack" method="post">{% csrf_token %}{% include 'fields.html' %}
-<small>Each new issue and regression sends a POST to the webhook and a push to the ntfy topic. Leave a URL blank to turn that channel off. Leave the token blank to keep the saved one.</small>
 <button class="primary" name="action" value="save">Save project</button></form>
+<h2 id="notifications">Notifications</h2>
+<p>Get told when a new kind of error appears or a resolved issue comes back. Repeats of known errors stay quiet.</p>
+<form method="post" action="#notifications" class="channels">{% csrf_token %}
+{{ notify.non_field_errors }}
+<section class="channel" aria-labelledby="ntfy-title">
+<div class="channel-head"><strong id="ntfy-title">Push to your phone with ntfy</strong>
+{% if saved.ntfy %}<span class="badge ok">On</span>{% else %}<span class="badge">Off</span>{% endif %}</div>
+<small><a href="https://ntfy.sh" rel="noopener" target="_blank">ntfy</a> is a free push app for Android, iOS and desktop. Subscribe to a topic in the app, then enter the same topic here.</small>
+{% if saved.ntfy %}<small>Sending to <code>{{ saved.ntfy }}</code>{% if saved.token %} with a saved access token{% endif %}.</small>{% endif %}
+<div class="stack">
+<label>{{ notify.ntfy.label }}{{ notify.ntfy }}<small>Server address followed by the topic name. Leave blank to turn ntfy off.</small>{{ notify.ntfy.errors }}</label>
+<label>{{ notify.ntfy_token.label }}{{ notify.ntfy_token }}<small>Only for a topic that needs a login. Create one with <code>ntfy token add</code> on the ntfy server.</small>{{ notify.ntfy_token.errors }}</label>
+{% if saved.token %}<label class="check">{{ notify.remove_token }} {{ notify.remove_token.label }}</label>{% endif %}
+</div>
+</section>
+<section class="channel" aria-labelledby="hook-title">
+<div class="channel-head"><strong id="hook-title">Webhook for your own integrations</strong>
+{% if saved.webhook %}<span class="badge ok">On</span>{% else %}<span class="badge">Off</span>{% endif %}</div>
+<small>Syplo sends a JSON POST to this address for chat bots or your own scripts. <a href="https://github.com/amadeuszprus/syplo/blob/main/docs/deploys.md#webhook" rel="noopener" target="_blank">Payload format</a></small>
+<div class="stack">
+<label>{{ notify.webhook.label }}{{ notify.webhook }}<small>Leave blank to turn the webhook off.</small>{{ notify.webhook.errors }}</label>
+</div>
+</section>
+<button class="primary" name="action" value="notify">Save notifications</button>
+</form>
 <h2>CI token</h2>
 <p>Use this secret to register deploys and upload source maps. Keep it out of client code.</p>
 <details><summary>Show token</summary>

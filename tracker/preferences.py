@@ -29,28 +29,47 @@ TOPIC = re.compile(r"[-_A-Za-z0-9]{1,64}")
 
 
 class ProjectForm(forms.ModelForm):
-    webhook = forms.URLField(
-        required=False, assume_scheme="https", max_length=200, label="Webhook URL"
-    )
+    class Meta:
+        model = Project
+        fields = ("name",)
+
+
+class NotifyForm(forms.ModelForm):
     ntfy = forms.URLField(
-        required=False, assume_scheme="https", max_length=200, label="ntfy topic URL"
+        required=False,
+        assume_scheme="https",
+        max_length=200,
+        label="Topic address",
+        widget=forms.URLInput(attrs={"placeholder": "https://ntfy.sh/my-team-alerts"}),
     )
     ntfy_token = forms.CharField(
         required=False,
         max_length=200,
-        label="ntfy access token",
-        widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
+        label="Access token",
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "off", "placeholder": "tk_..."}
+        ),
+    )
+    remove_token = forms.BooleanField(required=False, label="Remove the saved token")
+    webhook = forms.URLField(
+        required=False,
+        assume_scheme="https",
+        max_length=200,
+        label="Webhook URL",
+        widget=forms.URLInput(attrs={"placeholder": "https://example.org/hooks/syplo"}),
     )
 
     class Meta:
         model = Project
-        fields = ("name", "webhook", "ntfy", "ntfy_token")
+        fields = ("ntfy", "ntfy_token", "webhook")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.saved_token = self.instance.ntfy_token
         if self.saved_token:
-            self.fields["ntfy_token"].widget.attrs["placeholder"] = "Saved"
+            self.fields["ntfy_token"].widget.attrs["placeholder"] = (
+                "Leave blank to keep the saved token"
+            )
 
     def clean_ntfy(self):
         url = self.cleaned_data["ntfy"]
@@ -58,13 +77,14 @@ class ProjectForm(forms.ModelForm):
         topic = parts.path.rstrip("/").rpartition("/")[2]
         if url and (parts.query or parts.fragment or not TOPIC.fullmatch(topic)):
             raise forms.ValidationError(
-                "Use the full topic URL, for example https://ntfy.sh/my-alerts."
+                "Enter the server address followed by the topic name, "
+                "for example https://ntfy.sh/my-team-alerts."
             )
         return url.rstrip("/")
 
     def clean(self):
         data = super().clean()
-        if not data.get("ntfy"):
+        if not data.get("ntfy") or data.get("remove_token"):
             data["ntfy_token"] = ""
         elif not data.get("ntfy_token"):
             data["ntfy_token"] = self.saved_token
@@ -117,10 +137,21 @@ def settings(request, tab):
     elif tab == "project":
         if not project:
             return redirect("home")
+        data["saved"] = {
+            "ntfy": project.ntfy,
+            "token": bool(project.ntfy_token),
+            "webhook": project.webhook,
+        }
         form = ProjectForm(post if action == "save" else None, instance=project)
+        notify = NotifyForm(post if action == "notify" else None, instance=project)
+        data["notify"] = notify
         if form.is_valid():
-            project.save(update_fields=["name", "webhook", "ntfy", "ntfy_token"])
+            project.save(update_fields=["name"])
             messages.success(request, "Project saved.")
+            return redirect(request.get_full_path())
+        if notify.is_valid():
+            project.save(update_fields=["ntfy", "ntfy_token", "webhook"])
+            messages.success(request, "Notifications saved.")
             return redirect(request.get_full_path())
         if action in ("rotate", "delete"):
             if not request.user.check_password(request.POST.get("password", "")):

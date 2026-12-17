@@ -253,6 +253,15 @@ section { scroll-margin-top: 16px }
 .prefs .stack details > label { margin-block: 12px }
 .prefs .member strong { flex: 1; white-space: normal }
 .prefs .danger { color: #aa2c19 }
+.channels { display: grid; gap: 16px }
+.channels > button { width: 100%; max-width: 480px }
+.channel { display: grid; gap: 8px; width: 100%; padding: 16px 20px 20px; border: 1px solid var(--line); border-radius: 8px }
+.channel-head { display: flex; align-items: center; gap: 12px; font-size: 15px }
+.channel .stack { margin-top: 8px }
+.channel label small { font-weight: 400 }
+.channel code { font-size: 12px }
+label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 400 }
+label.check input { width: 18px; height: 18px; min-height: 0 }
 @media (max-width: 480px) {
   .login { padding: 20px; margin-block: 0 }
   .prefs .member > summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto }

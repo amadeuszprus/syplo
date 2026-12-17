@@ -107,9 +107,9 @@ class AccessTests(TestCase):
         project = Project.objects.create(name="Shop")
         old = project.token
         url = f"/settings/project/?project={project.pk}"
+        self.client.post(url, {"action": "save", "name": "Cart"})
         self.client.post(
-            url,
-            {"action": "save", "name": "Cart", "webhook": "https://example.org/hook"},
+            url, {"action": "notify", "webhook": "https://example.org/hook"}
         )
         self.client.post(url, {"action": "rotate", "password": "wrong"})
         project.refresh_from_db()
@@ -132,7 +132,7 @@ class AccessTests(TestCase):
         self.setup_owner()
         project = Project.objects.create(name="Shop")
         url = f"/settings/project/?project={project.pk}"
-        save = {"action": "save", "name": "Shop", "webhook": ""}
+        save = {"action": "notify", "webhook": ""}
         self.client.post(
             url,
             {**save, "ntfy": "https://push.example.org/alerts/", "ntfy_token": "tk_1"},
@@ -147,7 +147,18 @@ class AccessTests(TestCase):
         response = self.client.post(
             url, {**save, "ntfy": "https://push.example.org/?topic=alerts"}
         )
-        self.assertContains(response, "Use the full topic URL")
+        self.assertContains(response, "followed by the topic name")
+        self.assertContains(self.client.get(url), "with a saved access token")
+        self.client.post(
+            url,
+            {**save, "ntfy": "https://push.example.org/alerts", "remove_token": "on"},
+        )
+        project.refresh_from_db()
+        self.assertEqual(project.ntfy_token, "")
+        self.client.post(
+            url,
+            {**save, "ntfy": "https://push.example.org/alerts", "ntfy_token": "tk_1"},
+        )
         self.client.post(url, {**save, "ntfy": ""})
         project.refresh_from_db()
         self.assertEqual((project.ntfy, project.ntfy_token), ("", ""))
